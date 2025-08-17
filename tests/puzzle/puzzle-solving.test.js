@@ -456,7 +456,7 @@ const puzzleSolvingTests = [
             let currentPuzzle = raceData.puzzle;
             let progressionRaceId = raceData.raceId;
             const maxPuzzles = 10; // Test up to difficulty 10 (covers easy → medium → hard)
-            
+
             log('\n🎯 COMPREHENSIVE DIFFICULTY TEST', 'blue');
             log('Testing ALL difficulty levels: easy → medium → hard', 'blue');
             log('⚠️  Warning: Hard puzzles (difficulty 7+) may take 10-60+ seconds each!', 'yellow');
@@ -471,7 +471,7 @@ const puzzleSolvingTests = [
             // Solve puzzles and track difficulty progression
             for (let i = 0; i < maxPuzzles; i++) {
                 const puzzleStartTime = Date.now();
-                
+
                 log(`\n🧩 PUZZLE ${i + 1}/${maxPuzzles}:`, 'blue');
                 log(`   💎 Challenge: ${currentPuzzle.challenge} (${currentPuzzle.challenge.length} digits)`, 'yellow');
                 log(`   📊 Difficulty: ${currentPuzzle.difficulty} (${currentPuzzle.difficultyLevel})`, 'yellow');
@@ -480,7 +480,7 @@ const puzzleSolvingTests = [
                 // Start factorization
                 log(`   🔍 Starting factorization...`, 'yellow');
                 const factorStartTime = Date.now();
-                
+
                 const correctFactors = findPrimeFactors(currentPuzzle.challenge);
                 if (correctFactors === null) {
                     logError('❌ Could not find prime factors');
@@ -544,8 +544,9 @@ const puzzleSolvingTests = [
             // Print comprehensive statistics
             log('\n📈 COMPREHENSIVE TEST RESULTS:', 'green');
             log('=====================================', 'green');
-            
-            Object.entries(difficultyStats).forEach(([level, stats]) => {
+
+            Object.entries(difficultyStats).forEach(([level, stats]) =>
+            {
                 if (stats.count > 0) {
                     const avgTime = stats.totalTime / stats.count;
                     log(`🏷️  ${level.toUpperCase()}: ${stats.count} puzzles`, 'blue');
@@ -557,7 +558,7 @@ const puzzleSolvingTests = [
 
             const totalCount = Object.values(difficultyStats).reduce((sum, s) => sum + s.count, 0);
             const totalTime = Object.values(difficultyStats).reduce((sum, s) => sum + s.totalTime, 0);
-            
+
             log(`\n🎯 OVERALL: ${totalCount} puzzles solved in ${totalTime.toFixed(2)}s`, 'green');
             log(`📊 Final difficulty reached: ${currentPuzzle.difficulty} (${currentPuzzle.difficultyLevel})`, 'green');
 
