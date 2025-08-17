@@ -1,0 +1,352 @@
+{
+    "info": {
+        "name": "Math Puzzle Racing API",
+        "description": "Comprehensive test collection for the Math Puzzle Racing API",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        {
+            "key": "baseUrl",
+            "value": "http://localhost:3000/api",
+            "type": "string"
+        },
+        {
+            "key": "authToken",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "raceId",
+            "value": "",
+            "type": "string"
+        },
+        {
+            "key": "walletAddress",
+            "value": "0x14791697260e4c9a71f18484c9f997b308e59325",
+            "type": "string"
+        }
+    ],
+    "item": [
+        {
+            "name": "1. API Info",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{baseUrl}}/",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        ""
+                    ]
+                }
+            }
+        },
+        {
+            "name": "2. Health Check",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{baseUrl}}/health",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "health"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "3. Login (Wallet Auth)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "if (pm.response.status === 200) {",
+                            "    const response = pm.response.json();",
+                            "    if (response.success && response.token) {",
+                            "        pm.collectionVariables.set('authToken', response.token);",
+                            "        console.log('Auth token saved:', response.token.substring(0, 20) + '...');",
+                            "    }",
+                            "}"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"address\": \"{{walletAddress}}\",\n  \"signature\": \"0x5f6daf2560ba47a8865e8572346d06036e743bd630e862c2303ab70ccbdc6e532de00b53df5eeb0bd9be15c92b6d621f5a89579d299a2b2eef1a2d3af625c1c81b\",\n  \"nonce\": \"test-nonce-123\"\n}"
+                },
+                "url": {
+                    "raw": "{{baseUrl}}/auth/login",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "login"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "4. Session Check",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{authToken}}"
+                    }
+                ],
+                "url": {
+                    "raw": "{{baseUrl}}/auth/session",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "auth",
+                        "session"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "5. Create Race",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "if (pm.response.status === 201) {",
+                            "    const response = pm.response.json();",
+                            "    if (response.success && response.race.id) {",
+                            "        pm.collectionVariables.set('raceId', response.race.id);",
+                            "        console.log('Race ID saved:', response.race.id);",
+                            "    }",
+                            "}"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{authToken}}"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"isGhostRace\": false\n}"
+                },
+                "url": {
+                    "raw": "{{baseUrl}}/race/createRace",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "race",
+                        "createRace"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "6. Create Ghost Race",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{authToken}}"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"isGhostRace\": true\n}"
+                },
+                "url": {
+                    "raw": "{{baseUrl}}/race/createRace",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "race",
+                        "createRace"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "7. Get Race State",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{authToken}}"
+                    }
+                ],
+                "url": {
+                    "raw": "{{baseUrl}}/raceState/raceState/{{raceId}}",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "raceState",
+                        "raceState",
+                        "{{raceId}}"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "8. Start Race",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{authToken}}"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"raceId\": \"{{raceId}}\"\n}"
+                },
+                "url": {
+                    "raw": "{{baseUrl}}/race/startRace",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "race",
+                        "startRace"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "9. Get Current Puzzle",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{authToken}}"
+                    }
+                ],
+                "url": {
+                    "raw": "{{baseUrl}}/puzzle/puzzle/{{raceId}}",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "puzzle",
+                        "puzzle",
+                        "{{raceId}}"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "10. Solve Puzzle",
+            "request": {
+                "method": "POST",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{authToken}}"
+                    },
+                    {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                    }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"raceId\": \"{{raceId}}\",\n  \"answer\": 42\n}"
+                },
+                "url": {
+                    "raw": "{{baseUrl}}/puzzle/solvePuzzle",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "puzzle",
+                        "solvePuzzle"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "11. Get Leaderboard",
+            "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                    "raw": "{{baseUrl}}/raceState/leaderboard/{{raceId}}",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "raceState",
+                        "leaderboard",
+                        "{{raceId}}"
+                    ]
+                }
+            }
+        },
+        {
+            "name": "12. Get Race Stats",
+            "request": {
+                "method": "GET",
+                "header": [
+                    {
+                        "key": "Authorization",
+                        "value": "Bearer {{authToken}}"
+                    }
+                ],
+                "url": {
+                    "raw": "{{baseUrl}}/raceState/raceStats/{{raceId}}",
+                    "host": [
+                        "{{baseUrl}}"
+                    ],
+                    "path": [
+                        "raceState",
+                        "raceStats",
+                        "{{raceId}}"
+                    ]
+                }
+            }
+        }
+    ]
+}

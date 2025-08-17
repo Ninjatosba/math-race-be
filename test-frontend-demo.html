@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Math Puzzle Racing - Frontend Demo</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .container {
+            background: rgba(0,0,0,0.1);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        input, select {
+            padding: 8px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .wallet-info {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        .race-info {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        .puzzle {
+            background: rgba(255,255,255,0.2);
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 24px;
+        }
+        .log {
+            background: rgba(0,0,0,0.3);
+            padding: 15px;
+            border-radius: 8px;
+            height: 200px;
+            overflow-y: scroll;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        .progress-fill {
+            height: 100%;
+            background: #4CAF50;
+            transition: width 0.3s ease;
+        }
+        .error {
+            color: #ff6b6b;
+        }
+        .success {
+            color: #4CAF50;
+        }
+    </style>
+</head>
+<body>
+    <h1>🏎️ Math Puzzle Racing - Frontend Demo</h1>
+    <p>This demo shows how to interact with the Math Puzzle Racing API using MetaMask wallet authentication.</p>
+
+    <!-- Wallet Connection -->
+    <div class="container">
+        <h2>🔗 Wallet Connection</h2>
+        <button id="connectWallet">Connect MetaMask</button>
+        <button id="loginWallet" disabled>Login to API</button>
+        <div class="wallet-info" id="walletInfo">
+            <strong>Status:</strong> Not connected
+        </div>
+    </div>
+
+    <!-- Race Management -->
+    <div class="container">
+        <h2>🏁 Race Management</h2>
+        <button id="createRace" disabled>Create New Race</button>
+        <button id="createGhostRace" disabled>Create Ghost Race</button>
+        <input type="text" id="raceIdInput" placeholder="Enter Race ID to join">
+        <button id="joinRace" disabled>Join Race</button>
+        <button id="startRace" disabled>Start Race</button>
+        
+        <div class="race-info" id="raceInfo">
+            <strong>Race Status:</strong> No active race
+        </div>
+    </div>
+
+    <!-- Puzzle Solving -->
+    <div class="container">
+        <h2>🧩 Puzzle Solving</h2>
+        <div class="puzzle" id="puzzleDisplay">
+            No puzzle loaded
+        </div>
+        <input type="number" id="answerInput" placeholder="Your answer">
+        <button id="submitAnswer" disabled>Submit Answer</button>
+        
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+        <div id="progressText">Progress: 0/100</div>
+    </div>
+
+    <!-- Real-time Updates -->
+    <div class="container">
+        <h2>📊 Real-time Race State</h2>
+        <button id="getRaceState" disabled>Refresh Race State</button>
+        <button id="getLeaderboard" disabled>Get Leaderboard</button>
+        <div id="raceStateDisplay">
+            No race state data
+        </div>
+    </div>
+
+    <!-- Activity Log -->
+    <div class="container">
+        <h2>📋 Activity Log</h2>
+        <div class="log" id="activityLog"></div>
+        <button onclick="document.getElementById('activityLog').innerHTML = ''">Clear Log</button>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000/api';
+        let wallet = null;
+        let authToken = null;
+        let currentRaceId = null;
+        let currentPuzzle = null;
+
+        // Logging function
+        function log(message, type = 'info') {
+            const logElement = document.getElementById('activityLog');
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'error' ? 'error' : type === 'success' ? 'success' : '';
+            logElement.innerHTML += `<div class="${className}">[${timestamp}] ${message}</div>`;
+            logElement.scrollTop = logElement.scrollHeight;
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+
+        // API request helper
+        async function apiRequest(endpoint, options = {}) {
+            const url = `${API_BASE}${endpoint}`;
+            const defaultHeaders = {
+                'Content-Type': 'application/json',
+                ...(authToken && { 'Authorization': `Bearer ${authToken}` })
+            };
+
+            try {
+                const response = await fetch(url, {
+                    ...options,
+                    headers: {
+                        ...defaultHeaders,
+                        ...options.headers
+                    }
+                });
+
+                const data = await response.json();
+                log(`${options.method || 'GET'} ${endpoint} - Status: ${response.status}`);
+                
+                if (!response.ok) {
+                    log(`Error: ${data.error || 'Unknown error'}`, 'error');
+                }
+                
+                return { response, data };
+            } catch (error) {
+                log(`Request failed: ${error.message}`, 'error');
+                throw error;
+            }
+        }
+
+        // Wallet connection
+        document.getElementById('connectWallet').addEventListener('click', async () => {
+            if (typeof window.ethereum !== 'undefined') {
+                try {
+                    const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+                    wallet = accounts[0];
+                    
+                    document.getElementById('walletInfo').innerHTML = 
+                        `<strong>Status:</strong> Connected<br><strong>Address:</strong> ${wallet}`;
+                    document.getElementById('loginWallet').disabled = false;
+                    log(`Connected to wallet: ${wallet}`, 'success');
+                } catch (error) {
+                    log(`Wallet connection failed: ${error.message}`, 'error');
+                }
+            } else {
+                log('MetaMask not found! Please install MetaMask.', 'error');
+            }
+        });
+
+        // Login to API
+        document.getElementById('loginWallet').addEventListener('click', async () => {
+            if (!wallet) {
+                log('Please connect wallet first', 'error');
+                return;
+            }
+
+            try {
+                // Generate nonce
+                const nonce = Math.random().toString(36).substring(2, 15);
+                log(`Generated nonce: ${nonce}`);
+
+                // Sign nonce
+                const signature = await window.ethereum.request({
+                    method: 'personal_sign',
+                    params: [nonce, wallet]
+                });
+                log(`Signature generated: ${signature.substring(0, 20)}...`);
+
+                // Login to API
+                const { data } = await apiRequest('/auth/login', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        address: wallet,
+                        signature: signature,
+                        nonce: nonce
+                    })
+                });
+
+                if (data.success) {
+                    authToken = data.token;
+                    log('API login successful!', 'success');
+                    
+                    // Enable race controls
+                    document.getElementById('createRace').disabled = false;
+                    document.getElementById('createGhostRace').disabled = false;
+                    document.getElementById('joinRace').disabled = false;
+                } else {
+                    log(`Login failed: ${data.error}`, 'error');
+                }
+            } catch (error) {
+                log(`Login error: ${error.message}`, 'error');
+            }
+        });
+
+        // Create race
+        document.getElementById('createRace').addEventListener('click', async () => {
+            const { data } = await apiRequest('/race/createRace', {
+                method: 'POST',
+                body: JSON.stringify({ isGhostRace: false })
+            });
+
+            if (data.success) {
+                currentRaceId = data.race.id;
+                document.getElementById('raceInfo').innerHTML = 
+                    `<strong>Race ID:</strong> ${currentRaceId}<br><strong>Status:</strong> ${data.race.status}<br><strong>Participants:</strong> ${data.race.participants.length}`;
+                document.getElementById('startRace').disabled = false;
+                document.getElementById('getRaceState').disabled = false;
+                document.getElementById('getLeaderboard').disabled = false;
+                log(`Race created: ${currentRaceId}`, 'success');
+            }
+        });
+
+        // Create ghost race
+        document.getElementById('createGhostRace').addEventListener('click', async () => {
+            const { data } = await apiRequest('/race/createRace', {
+                method: 'POST',
+                body: JSON.stringify({ isGhostRace: true })
+            });
+
+            if (data.success) {
+                currentRaceId = data.race.id;
+                document.getElementById('raceInfo').innerHTML = 
+                    `<strong>Ghost Race ID:</strong> ${currentRaceId}<br><strong>Status:</strong> ${data.race.status}`;
+                document.getElementById('startRace').disabled = false;
+                document.getElementById('getRaceState').disabled = false;
+                log(`Ghost race created: ${currentRaceId}`, 'success');
+            }
+        });
+
+        // Join race
+        document.getElementById('joinRace').addEventListener('click', async () => {
+            const raceId = document.getElementById('raceIdInput').value;
+            if (!raceId) {
+                log('Please enter a race ID', 'error');
+                return;
+            }
+
+            const { data } = await apiRequest('/race/joinRace', {
+                method: 'POST',
+                body: JSON.stringify({ raceId: raceId })
+            });
+
+            if (data.success) {
+                currentRaceId = raceId;
+                document.getElementById('raceInfo').innerHTML = 
+                    `<strong>Joined Race ID:</strong> ${currentRaceId}<br><strong>Status:</strong> ${data.race.status}<br><strong>Participants:</strong> ${data.race.participants.length}`;
+                document.getElementById('getRaceState').disabled = false;
+                document.getElementById('getLeaderboard').disabled = false;
+                log(`Joined race: ${currentRaceId}`, 'success');
+            }
+        });
+
+        // Start race
+        document.getElementById('startRace').addEventListener('click', async () => {
+            const { data } = await apiRequest('/race/startRace', {
+                method: 'POST',
+                body: JSON.stringify({ raceId: currentRaceId })
+            });
+
+            if (data.success) {
+                currentPuzzle = data.puzzle;
+                document.getElementById('puzzleDisplay').innerHTML = 
+                    `<strong>Puzzle:</strong> ${currentPuzzle.question}<br><small>Difficulty: ${currentPuzzle.difficulty} | Time Limit: ${currentPuzzle.timeLimit}s</small>`;
+                document.getElementById('submitAnswer').disabled = false;
+                log('Race started! First puzzle loaded.', 'success');
+            }
+        });
+
+        // Submit answer
+        document.getElementById('submitAnswer').addEventListener('click', async () => {
+            const answer = parseInt(document.getElementById('answerInput').value);
+            if (isNaN(answer)) {
+                log('Please enter a valid number', 'error');
+                return;
+            }
+
+            const { data } = await apiRequest('/puzzle/solvePuzzle', {
+                method: 'POST',
+                body: JSON.stringify({
+                    raceId: currentRaceId,
+                    answer: answer
+                })
+            });
+
+            if (data.success) {
+                if (data.raceFinished) {
+                    log(`🏆 Race finished! Winner: ${data.winner}`, 'success');
+                    document.getElementById('puzzleDisplay').innerHTML = 
+                        `<strong>🏆 RACE FINISHED!</strong><br>Winner: ${data.winner}`;
+                    document.getElementById('submitAnswer').disabled = true;
+                } else {
+                    currentPuzzle = data.nextPuzzle;
+                    document.getElementById('puzzleDisplay').innerHTML = 
+                        `<strong>Puzzle:</strong> ${currentPuzzle.question}<br><small>Difficulty: ${currentPuzzle.difficulty} | Time Limit: ${currentPuzzle.timeLimit}s</small>`;
+                    document.getElementById('answerInput').value = '';
+                    log('Correct! Next puzzle loaded.', 'success');
+                }
+                
+                // Update progress
+                refreshRaceState();
+            } else {
+                log(`Wrong answer: ${data.error}`, 'error');
+            }
+        });
+
+        // Get race state
+        document.getElementById('getRaceState').addEventListener('click', refreshRaceState);
+
+        async function refreshRaceState() {
+            if (!currentRaceId) return;
+
+            const { data } = await apiRequest(`/raceState/raceState/${currentRaceId}`);
+            
+            if (data.success) {
+                const race = data.race;
+                const participants = data.participants;
+                
+                document.getElementById('raceStateDisplay').innerHTML = 
+                    `<strong>Status:</strong> ${race.status}<br>` +
+                    `<strong>Participants:</strong> ${participants.length}<br>` +
+                    participants.map(p => 
+                        `• ${p.address.substring(0, 8)}... - Position: ${p.position.toFixed(2)}/100 (${Math.round(p.position)}%)`
+                    ).join('<br>');
+
+                // Update progress bar for current user
+                const userParticipant = participants.find(p => p.address.toLowerCase() === wallet.toLowerCase());
+                if (userParticipant) {
+                    const progressPercent = Math.min(userParticipant.position, 100);
+                    document.getElementById('progressFill').style.width = `${progressPercent}%`;
+                    document.getElementById('progressText').textContent = 
+                        `Progress: ${userParticipant.position.toFixed(2)}/100 (Speed: ${userParticipant.speed.toFixed(2)})`;
+                }
+            }
+        }
+
+        // Get leaderboard
+        document.getElementById('getLeaderboard').addEventListener('click', async () => {
+            if (!currentRaceId) return;
+
+            const { data } = await apiRequest(`/raceState/leaderboard/${currentRaceId}`);
+            
+            if (data.success) {
+                const leaderboard = data.leaderboard;
+                document.getElementById('raceStateDisplay').innerHTML = 
+                    `<strong>🏆 Leaderboard</strong><br>` +
+                    leaderboard.map((player, index) => 
+                        `${index + 1}. ${player.address.substring(0, 8)}... - ${player.position.toFixed(2)}/100 (${player.puzzlesSolved} puzzles)`
+                    ).join('<br>');
+            }
+        });
+
+        // Auto-refresh race state every 5 seconds when race is active
+        setInterval(() => {
+            if (currentRaceId && authToken) {
+                refreshRaceState();
+            }
+        }, 5000);
+
+        // Initial setup
+        log('Math Puzzle Racing Demo loaded. Connect your wallet to start!');
+    </script>
+</body>
+</html>

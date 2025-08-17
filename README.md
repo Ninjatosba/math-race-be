@@ -267,20 +267,168 @@ participants.forEach(participant => {
 
 ## Testing
 
-Test the API endpoints using curl or Postman:
+We provide multiple ways to test the Math Puzzle Racing API:
+
+### 🧪 1. Automated Test Suite (Node.js)
+
+Run the comprehensive test suite that includes wallet signature generation:
 
 ```bash
-# Test API info
-curl http://localhost:3000/api/
-
-# Test ping
-curl http://localhost:3000/api/ping
-
-# Test health check  
-curl http://localhost:3000/api/health
+node test-api.js
 ```
 
-For authenticated endpoints, you'll need to implement wallet signing on the frontend or use a tool that can generate ethers.js compatible signatures.
+This test demonstrates:
+- Wallet signature generation and verification
+- Complete race flow (create → start → solve puzzles)
+- Ghost racing mode
+- Real-time race state monitoring
+- All API endpoints with proper authentication
+
+### 🌐 2. Frontend Demo (Browser)
+
+Open the interactive HTML demo in your browser:
+
+```bash
+# Serve the demo file (or just open it directly)
+open test-frontend-demo.html
+```
+
+**Features:**
+- **MetaMask Integration**: Connect your real wallet
+- **Real-time UI**: Live race progress and puzzle solving
+- **Complete Game Flow**: Create races, solve puzzles, track progress
+- **Visual Feedback**: Progress bars, leaderboards, activity logs
+- **Auto-refresh**: Real-time race state updates every 5 seconds
+
+**Requirements:**
+- MetaMask browser extension
+- Some test ETH on any network (for signing, no actual transactions)
+
+### 📡 3. Postman Collection
+
+Import the Postman collection for structured API testing:
+
+```bash
+# Import test-postman.json into Postman
+```
+
+**Features:**
+- **Environment Variables**: Automatic token and race ID management
+- **Pre/Post Scripts**: Automatic data extraction between requests
+- **Organized Tests**: Grouped by functionality (auth, races, puzzles)
+- **Real Signatures**: Use with MetaMask-generated signatures
+
+### 🔧 4. cURL Test Suite
+
+Run the shell script for command-line testing:
+
+```bash
+# Make executable and run
+chmod +x test-curl.sh
+./test-curl.sh
+```
+
+**Features:**
+- **Complete Automation**: Tests all endpoints automatically
+- **Color Output**: Clear success/error indicators  
+- **Dynamic Data**: Extracts and reuses tokens and race IDs
+- **Error Handling**: Graceful failure handling with explanations
+
+### 🚀 5. Quick Manual Tests
+
+Test individual endpoints:
+
+```bash
+# API Documentation
+curl http://localhost:3000/api/
+
+# Health Check
+curl http://localhost:3000/api/health
+
+# Test Authentication (requires valid signature)
+curl -X POST http://localhost:3000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "address": "0x...",
+    "signature": "0x...",
+    "nonce": "random_string"
+  }'
+```
+
+### 🔐 Wallet Signature Generation
+
+For testing with real wallet signatures, use this JavaScript snippet in browser console (with MetaMask):
+
+```javascript
+// Generate nonce
+const nonce = Math.random().toString(36).substring(2, 15);
+
+// Get connected account
+const accounts = await ethereum.request({ method: 'eth_accounts' });
+const address = accounts[0];
+
+// Sign nonce
+const signature = await ethereum.request({
+  method: 'personal_sign',
+  params: [nonce, address]
+});
+
+console.log({
+  address,
+  signature,
+  nonce
+});
+```
+
+### 📊 Test Results
+
+The test suite validates:
+
+✅ **Authentication Flow**
+- Wallet signature verification
+- JWT token generation and validation
+- Session management
+
+✅ **Race Management**
+- Race creation (regular and ghost mode)
+- Participant joining
+- Race starting with proper validation
+
+✅ **Puzzle System**
+- Dynamic puzzle generation
+- Solution validation
+- Difficulty progression
+- Speed boost calculations
+
+✅ **Real-time Features**
+- Race state monitoring
+- Position tracking
+- Progress updates
+- Leaderboard generation
+
+✅ **Error Handling**
+- Invalid authentication
+- Missing parameters
+- Race state validation
+- Proper HTTP status codes
+
+### 🎯 Test Coverage
+
+| Feature | Node.js Test | Frontend Demo | Postman | cURL Script |
+|---------|:------------:|:-------------:|:-------:|:-----------:|
+| Wallet Auth | ✅ | ✅ | ✅ | ✅ |
+| Race Creation | ✅ | ✅ | ✅ | ✅ |
+| Race Joining | ✅ | ✅ | ✅ | ❌ |
+| Puzzle Solving | ✅ | ✅ | ✅ | ✅ |
+| Real-time Updates | ✅ | ✅ | ❌ | ✅ |
+| Ghost Racing | ✅ | ✅ | ✅ | ✅ |
+| Error Cases | ✅ | ✅ | ✅ | ✅ |
+
+Choose the testing method that best fits your needs:
+- **Development**: Use Node.js test suite or cURL script
+- **Frontend Integration**: Use the HTML demo  
+- **API Exploration**: Use Postman collection
+- **CI/CD**: Use cURL script in automated pipelines
 
 ## Future Enhancements
 

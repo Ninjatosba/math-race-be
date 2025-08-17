@@ -22,8 +22,8 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
             return;
         }
 
-        // Validate address format (basic check)
-        if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+        // Validate address format (case insensitive)
+        if (!/^0x[a-fA-F0-9]{40}$/i.test(address)) {
             res.status(400).json({
                 success: false,
                 error: 'Invalid wallet address format'

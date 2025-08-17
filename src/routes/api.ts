@@ -4,6 +4,7 @@ import authRoutes from './auth';
 import raceRoutes from './race';
 import puzzleRoutes from './puzzle';
 import raceStateRoutes from './raceState';
+import healthRoutes from './health';
 
 const router = Router();
 
@@ -55,5 +56,6 @@ router.use('/auth', authRoutes);
 router.use('/race', raceRoutes);
 router.use('/puzzle', puzzleRoutes);
 router.use('/raceState', raceStateRoutes);
+router.use('/', healthRoutes);
 
 export default router;
