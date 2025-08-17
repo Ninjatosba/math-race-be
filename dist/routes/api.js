@@ -9,6 +9,7 @@ const auth_1 = __importDefault(require("./auth"));
 const race_1 = __importDefault(require("./race"));
 const puzzle_1 = __importDefault(require("./puzzle"));
 const raceState_1 = __importDefault(require("./raceState"));
+const health_1 = __importDefault(require("./health"));
 const router = (0, express_1.Router)();
 // Legacy ping endpoint
 router.get('/ping', (req, res) => {
@@ -56,5 +57,6 @@ router.use('/auth', auth_1.default);
 router.use('/race', race_1.default);
 router.use('/puzzle', puzzle_1.default);
 router.use('/raceState', raceState_1.default);
+router.use('/', health_1.default);
 exports.default = router;
 //# sourceMappingURL=api.js.map

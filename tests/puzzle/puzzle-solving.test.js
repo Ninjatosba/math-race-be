@@ -68,20 +68,50 @@ async function startGhostRaceAndGetPuzzle(authToken)
     return null;
 }
 
-// Helper function to calculate puzzle answer
-function calculateAnswer(question)
+// Helper function to simulate realistic prime factorization like a real player
+// This mimics what players would do - try every number starting from 2
+function findPrimeFactors(challengeNumber)
 {
-    if (question.includes('+')) {
-        const [a, b] = question.split('+').map(n => parseInt(n.trim()));
-        return a + b;
-    } else if (question.includes('-')) {
-        const [a, b] = question.split('-').map(n => parseInt(n.trim()));
-        return a - b;
-    } else if (question.includes('×')) {
-        const [a, b] = question.split('×').map(n => parseInt(n.trim()));
-        return a * b;
+    const challenge = parseInt(challengeNumber);
+
+    console.log(`🔍 Starting factorization of ${challenge}...`);
+    const startTime = Date.now();
+
+    // Simulate real player behavior - try every possible divisor
+    for (let divisor = 2; divisor <= Math.sqrt(challenge); divisor++) {
+        // Show progress for larger numbers
+        if (divisor % 1000 === 0) {
+            const elapsed = (Date.now() - startTime) / 1000;
+            console.log(`   Trying divisor ${divisor}... (${elapsed.toFixed(1)}s elapsed)`);
+        }
+
+        if (challenge % divisor === 0) {
+            const factor1 = divisor;
+            const factor2 = challenge / divisor;
+            const elapsed = (Date.now() - startTime) / 1000;
+
+            console.log(`✅ Found factors after ${elapsed.toFixed(2)}s: ${factor1} × ${factor2} = ${challenge}`);
+            return [factor1, factor2];
+        }
     }
+
+    // If no factors found, the number itself is prime
+    console.log(`❌ No factors found - ${challenge} appears to be prime`);
     return null;
+}
+
+// Helper function to check if a number is prime (for validation)
+function isPrime(n)
+{
+    if (n < 2) return false;
+    if (n === 2) return true;
+    if (n % 2 === 0) return false;
+
+    for (let i = 3; i * i <= n; i += 2) {
+        if (n % i === 0) return false;
+    }
+
+    return true;
 }
 
 // Puzzle solving tests
@@ -109,8 +139,10 @@ const puzzleSolvingTests = [
             if (result.status === 200 && result.data.success && result.data.puzzle) {
                 const puzzle = result.data.puzzle;
 
-                if (puzzle.id && puzzle.question && puzzle.difficulty && puzzle.timeLimit) {
+                if (puzzle.id && puzzle.challenge && puzzle.difficulty && puzzle.expectedTime && puzzle.difficultyLevel) {
                     logSuccess('Current puzzle retrieved successfully with all properties');
+                    log(`Challenge: Find prime factors of ${puzzle.challenge}`, 'yellow');
+                    log(`Difficulty: ${puzzle.difficultyLevel} (level ${puzzle.difficulty})`, 'yellow');
                     context.testRaceId = raceData.raceId;
                     context.currentPuzzle = puzzle;
                     return { success: true };
@@ -134,21 +166,28 @@ const puzzleSolvingTests = [
             }
 
             const puzzle = context.currentPuzzle;
-            const correctAnswer = calculateAnswer(puzzle.question);
+            const correctFactors = findPrimeFactors(puzzle.challenge);
 
-            if (correctAnswer === null) {
-                logError('Could not calculate answer for puzzle');
+            if (correctFactors === null) {
+                logError('Could not find prime factors for challenge');
                 return { success: false };
             }
 
-            log(`Solving puzzle: ${puzzle.question} = ${correctAnswer}`, 'yellow');
+            // Verify both factors are prime
+            const [factor1, factor2] = correctFactors;
+            if (!isPrime(factor1) || !isPrime(factor2)) {
+                logError(`Found non-prime factors: ${factor1}, ${factor2}`);
+                return { success: false };
+            }
+
+            log(`Solving puzzle: ${puzzle.challenge} = ${factor1} × ${factor2}`, 'yellow');
 
             const result = await apiRequest('/puzzle/solvePuzzle', {
                 method: 'POST',
                 headers: { 'Authorization': `Bearer ${context.authToken}` },
                 body: JSON.stringify({
                     raceId: context.testRaceId,
-                    answer: correctAnswer
+                    factors: correctFactors
                 })
             });
 
@@ -165,7 +204,7 @@ const puzzleSolvingTests = [
                     return { success: false };
                 }
             } else {
-                logError('Failed to solve puzzle with correct answer');
+                logError('Failed to solve puzzle with correct factors');
                 return { success: false };
             }
         }
@@ -180,25 +219,25 @@ const puzzleSolvingTests = [
             }
 
             const puzzle = context.currentPuzzle;
-            const correctAnswer = calculateAnswer(puzzle.question);
-            const wrongAnswer = correctAnswer ? correctAnswer + 999 : 999;
+            const correctFactors = findPrimeFactors(puzzle.challenge);
+            const wrongFactors = correctFactors ? [correctFactors[0] + 1, correctFactors[1] + 1] : [123, 456];
 
-            log(`Submitting wrong answer: ${puzzle.question} = ${wrongAnswer} (should be ${correctAnswer})`, 'yellow');
+            log(`Submitting wrong factors: ${puzzle.challenge} = ${wrongFactors[0]} × ${wrongFactors[1]} (should be ${correctFactors[0]} × ${correctFactors[1]})`, 'yellow');
 
             const result = await apiRequest('/puzzle/solvePuzzle', {
                 method: 'POST',
                 headers: { 'Authorization': `Bearer ${context.authToken}` },
                 body: JSON.stringify({
                     raceId: context.testRaceId,
-                    answer: wrongAnswer
+                    factors: wrongFactors
                 })
             });
 
             if (result.status === 400 && !result.data.success) {
-                logSuccess('Incorrect answer correctly rejected');
+                logSuccess('Incorrect factors correctly rejected');
                 return { success: true };
             } else {
-                logError('Incorrect answer was accepted - LOGIC ERROR!');
+                logError('Incorrect factors were accepted - LOGIC ERROR!');
                 return { success: false };
             }
         }
@@ -265,7 +304,7 @@ const puzzleSolvingTests = [
                 method: 'POST',
                 body: JSON.stringify({
                     raceId: context.testRaceId,
-                    answer: 42
+                    factors: [2, 21]  // Invalid: 21 is not prime
                 })
             });
 
@@ -292,21 +331,21 @@ const puzzleSolvingTests = [
                 headers: { 'Authorization': `Bearer ${context.authToken}` },
                 body: JSON.stringify({
                     raceId: context.testRaceId
-                    // Missing answer
+                    // Missing factors
                 })
             });
 
             if (result.status === 400 && !result.data.success) {
-                logSuccess('Missing answer correctly rejected');
+                logSuccess('Missing factors correctly rejected');
                 return { success: true };
             } else {
-                logError('Missing answer was accepted - VALIDATION ERROR!');
+                logError('Missing factors was accepted - VALIDATION ERROR!');
                 return { success: false };
             }
         }
     },
     {
-        name: 'Invalid Answer Type Validation',
+        name: 'Invalid Factors Type Validation',
         test: async (context) =>
         {
             if (!context.authToken || !context.testRaceId) {
@@ -319,15 +358,15 @@ const puzzleSolvingTests = [
                 headers: { 'Authorization': `Bearer ${context.authToken}` },
                 body: JSON.stringify({
                     raceId: context.testRaceId,
-                    answer: "not-a-number"
+                    factors: "not-an-array"  // Should be an array of 2 numbers
                 })
             });
 
             if (result.status === 400 && !result.data.success) {
-                logSuccess('Invalid answer type correctly rejected');
+                logSuccess('Invalid factors type correctly rejected');
                 return { success: true };
             } else {
-                logError('Invalid answer type was accepted - VALIDATION ERROR!');
+                logError('Invalid factors type was accepted - VALIDATION ERROR!');
                 return { success: false };
             }
         }
@@ -354,18 +393,20 @@ const puzzleSolvingTests = [
 
             // Solve multiple puzzles and check difficulty progression
             for (let i = 0; i < 3; i++) {
-                const correctAnswer = calculateAnswer(currentPuzzle.question);
-                if (correctAnswer === null) {
-                    logError('Could not calculate answer for progression test');
+                const correctFactors = findPrimeFactors(currentPuzzle.challenge);
+                if (correctFactors === null) {
+                    logError('Could not find prime factors for progression test');
                     return { success: false };
                 }
+
+                log(`Puzzle ${i + 1}: ${currentPuzzle.challenge} = ${correctFactors[0]} × ${correctFactors[1]} (${currentPuzzle.difficultyLevel})`, 'yellow');
 
                 const solveResult = await apiRequest('/puzzle/solvePuzzle', {
                     method: 'POST',
                     headers: { 'Authorization': `Bearer ${context.authToken}` },
                     body: JSON.stringify({
                         raceId: progressionRaceId,
-                        answer: correctAnswer
+                        factors: correctFactors
                     })
                 });
 
@@ -392,6 +433,141 @@ const puzzleSolvingTests = [
                 return { success: true };
             } else {
                 logError('Puzzle difficulty did not progress properly');
+                return { success: false };
+            }
+        }
+    },
+    {
+        name: 'Comprehensive Difficulty Test (All Levels)',
+        test: async (context) =>
+        {
+            if (!context.authToken) {
+                logError('Missing authentication token');
+                return { success: false };
+            }
+
+            // Start a new race for comprehensive difficulty test
+            const raceData = await startGhostRaceAndGetPuzzle(context.authToken);
+            if (!raceData) {
+                logError('Failed to start new race for comprehensive test');
+                return { success: false };
+            }
+
+            let currentPuzzle = raceData.puzzle;
+            let progressionRaceId = raceData.raceId;
+            const maxPuzzles = 10; // Test up to difficulty 10 (covers easy → medium → hard)
+            
+            log('\n🎯 COMPREHENSIVE DIFFICULTY TEST', 'blue');
+            log('Testing ALL difficulty levels: easy → medium → hard', 'blue');
+            log('⚠️  Warning: Hard puzzles (difficulty 7+) may take 10-60+ seconds each!', 'yellow');
+            log('⚠️  Press Ctrl+C if you want to skip this comprehensive test', 'yellow');
+
+            const difficultyStats = {
+                easy: { count: 0, totalTime: 0, maxTime: 0 },
+                medium: { count: 0, totalTime: 0, maxTime: 0 },
+                hard: { count: 0, totalTime: 0, maxTime: 0 }
+            };
+
+            // Solve puzzles and track difficulty progression
+            for (let i = 0; i < maxPuzzles; i++) {
+                const puzzleStartTime = Date.now();
+                
+                log(`\n🧩 PUZZLE ${i + 1}/${maxPuzzles}:`, 'blue');
+                log(`   💎 Challenge: ${currentPuzzle.challenge} (${currentPuzzle.challenge.length} digits)`, 'yellow');
+                log(`   📊 Difficulty: ${currentPuzzle.difficulty} (${currentPuzzle.difficultyLevel})`, 'yellow');
+                log(`   ⏱️  Expected: ${currentPuzzle.expectedTime}s`, 'yellow');
+
+                // Start factorization
+                log(`   🔍 Starting factorization...`, 'yellow');
+                const factorStartTime = Date.now();
+                
+                const correctFactors = findPrimeFactors(currentPuzzle.challenge);
+                if (correctFactors === null) {
+                    logError('❌ Could not find prime factors');
+                    return { success: false };
+                }
+
+                const factorTime = (Date.now() - factorStartTime) / 1000;
+                log(`   ✅ Factorized: ${correctFactors[0].toLocaleString()} × ${correctFactors[1].toLocaleString()}`, 'green');
+                log(`   ⏱️  Solve time: ${factorTime.toFixed(2)}s`, 'green');
+
+                // Track statistics
+                const level = currentPuzzle.difficultyLevel;
+                difficultyStats[level].count++;
+                difficultyStats[level].totalTime += factorTime;
+                difficultyStats[level].maxTime = Math.max(difficultyStats[level].maxTime, factorTime);
+
+                // Validate solve time vs expected difficulty
+                if (level === 'hard' && factorTime < 1) {
+                    log(`   ⚠️  Hard puzzle solved suspiciously fast (${factorTime.toFixed(2)}s)`, 'yellow');
+                } else if (level === 'medium' && factorTime > 10) {
+                    log(`   ⚠️  Medium puzzle took longer than expected (${factorTime.toFixed(2)}s)`, 'yellow');
+                } else if (level === 'hard' && factorTime > 1) {
+                    log(`   🎯 Hard puzzle took expected time (${factorTime.toFixed(2)}s) - GOOD!`, 'green');
+                }
+
+                // Submit solution
+                const solveResult = await apiRequest('/puzzle/solvePuzzle', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${context.authToken}` },
+                    body: JSON.stringify({
+                        raceId: progressionRaceId,
+                        factors: correctFactors
+                    })
+                });
+
+                if (solveResult.status !== 200 || !solveResult.data.success) {
+                    if (solveResult.data.raceFinished) {
+                        log(`\n🏁 RACE FINISHED after ${i + 1} puzzles`, 'green');
+                        break;
+                    }
+                    logError(`❌ Failed to submit solution for puzzle ${i + 1}`);
+                    return { success: false };
+                }
+
+                // Check for next puzzle
+                if (solveResult.data.nextPuzzle) {
+                    currentPuzzle = solveResult.data.nextPuzzle;
+                    log(`   ⬆️  Next difficulty: ${currentPuzzle.difficulty} (${currentPuzzle.difficultyLevel})`, 'blue');
+                } else if (solveResult.data.raceFinished) {
+                    log(`\n🏁 RACE COMPLETED after ${i + 1} puzzles`, 'green');
+                    break;
+                } else {
+                    logError('❌ No next puzzle and race not finished');
+                    return { success: false };
+                }
+
+                const totalPuzzleTime = (Date.now() - puzzleStartTime) / 1000;
+                log(`   📊 Total puzzle time: ${totalPuzzleTime.toFixed(2)}s`, 'blue');
+            }
+
+            // Print comprehensive statistics
+            log('\n📈 COMPREHENSIVE TEST RESULTS:', 'green');
+            log('=====================================', 'green');
+            
+            Object.entries(difficultyStats).forEach(([level, stats]) => {
+                if (stats.count > 0) {
+                    const avgTime = stats.totalTime / stats.count;
+                    log(`🏷️  ${level.toUpperCase()}: ${stats.count} puzzles`, 'blue');
+                    log(`   Average time: ${avgTime.toFixed(2)}s`, 'yellow');
+                    log(`   Max time: ${stats.maxTime.toFixed(2)}s`, 'yellow');
+                    log(`   Total time: ${stats.totalTime.toFixed(2)}s`, 'yellow');
+                }
+            });
+
+            const totalCount = Object.values(difficultyStats).reduce((sum, s) => sum + s.count, 0);
+            const totalTime = Object.values(difficultyStats).reduce((sum, s) => sum + s.totalTime, 0);
+            
+            log(`\n🎯 OVERALL: ${totalCount} puzzles solved in ${totalTime.toFixed(2)}s`, 'green');
+            log(`📊 Final difficulty reached: ${currentPuzzle.difficulty} (${currentPuzzle.difficultyLevel})`, 'green');
+
+            // Validate we tested different difficulty levels
+            const levelsTestedCount = Object.values(difficultyStats).filter(s => s.count > 0).length;
+            if (levelsTestedCount >= 2) {
+                logSuccess(`✅ Successfully tested ${levelsTestedCount} difficulty levels`);
+                return { success: true };
+            } else {
+                logError(`❌ Only tested ${levelsTestedCount} difficulty level(s) - need more variety`);
                 return { success: false };
             }
         }
@@ -449,7 +625,8 @@ if (typeof fetch === 'undefined') {
 module.exports = {
     runPuzzleSolvingTests,
     startGhostRaceAndGetPuzzle,
-    calculateAnswer
+    findPrimeFactors,
+    isPrime
 };
 
 // Run tests if called directly

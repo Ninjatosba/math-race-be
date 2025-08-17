@@ -6,10 +6,12 @@ export interface User {
 }
 export interface Puzzle {
     id: string;
-    question: string;
-    answer: number;
+    challenge: string;
+    solution: number[];
     difficulty: number;
-    timeLimit: number;
+    difficultyLevel: 'easy' | 'medium' | 'hard';
+    expectedTime: number;
+    generatedAt: Date;
 }
 export interface Car {
     address: string;
@@ -47,7 +49,7 @@ export interface StartRaceRequest {
 }
 export interface SolvePuzzleRequest {
     raceId: string;
-    answer: number;
+    factors: [number, number];
 }
 export interface RaceState {
     race: Race;

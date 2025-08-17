@@ -8,10 +8,12 @@ export interface User {
 
 export interface Puzzle {
     id: string;
-    question: string;
-    answer: number;
+    challenge: string; // The large number to factorize (as string to handle big numbers)
+    solution: number[]; // Array of two prime factors [p1, p2]
     difficulty: number;
-    timeLimit: number; // in seconds
+    difficultyLevel: 'easy' | 'medium' | 'hard';
+    expectedTime: number; // Expected solve time in seconds
+    generatedAt: Date;
 }
 
 export interface Car {
@@ -56,7 +58,7 @@ export interface StartRaceRequest {
 
 export interface SolvePuzzleRequest {
     raceId: string;
-    answer: number;
+    factors: [number, number]; // Two prime factors that multiply to the challenge number
 }
 
 export interface RaceState {

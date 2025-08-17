@@ -178,9 +178,11 @@ router.post('/startRace', (req: AuthenticatedRequest, res: Response): void => {
                 message: 'Race started successfully',
                 puzzle: {
                     id: result.puzzle!.id,
-                    question: result.puzzle!.question,
+                    challenge: result.puzzle!.challenge,
                     difficulty: result.puzzle!.difficulty,
-                    timeLimit: result.puzzle!.timeLimit
+                    difficultyLevel: result.puzzle!.difficultyLevel,
+                    expectedTime: result.puzzle!.expectedTime,
+                    description: `Find two prime factors of: ${result.puzzle!.challenge}`
                 }
             });
         } else {

@@ -78,9 +78,11 @@ router.get('/puzzle/:raceId', (req, res) => {
             success: true,
             puzzle: {
                 id: race.currentPuzzle.id,
-                question: race.currentPuzzle.question,
+                challenge: race.currentPuzzle.challenge,
                 difficulty: race.currentPuzzle.difficulty,
-                timeLimit: race.currentPuzzle.timeLimit
+                difficultyLevel: race.currentPuzzle.difficultyLevel,
+                expectedTime: race.currentPuzzle.expectedTime,
+                description: `Find two prime factors of: ${race.currentPuzzle.challenge}`
             },
             raceInfo: {
                 status: race.status,
@@ -109,27 +111,34 @@ router.post('/solvePuzzle', (req, res) => {
             });
             return;
         }
-        const { raceId, answer } = req.body;
-        if (!raceId || answer === undefined || answer === null) {
+        const { raceId, factors } = req.body;
+        if (!raceId || !factors) {
             res.status(400).json({
                 success: false,
-                error: 'Race ID and answer are required'
+                error: 'Race ID and factors are required'
             });
             return;
         }
-        if (typeof answer !== 'number') {
+        if (!Array.isArray(factors) || factors.length !== 2) {
             res.status(400).json({
                 success: false,
-                error: 'Answer must be a number'
+                error: 'Factors must be an array of exactly 2 numbers'
+            });
+            return;
+        }
+        if (!factors.every(f => typeof f === 'number' && f > 0 && Number.isInteger(f))) {
+            res.status(400).json({
+                success: false,
+                error: 'Both factors must be positive integers'
             });
             return;
         }
         logger_1.default.info('Puzzle solution attempt', {
             raceId,
             userAddress: req.user.address,
-            answer
+            factors: `${factors[0]} × ${factors[1]}`
         });
-        const result = raceService_1.raceService.solvePuzzle(raceId, req.user.address, answer);
+        const result = raceService_1.raceService.solvePuzzle(raceId, req.user.address, factors);
         if (result.success) {
             if (result.raceFinished) {
                 res.status(200).json({
@@ -146,9 +155,11 @@ router.post('/solvePuzzle', (req, res) => {
                     message: 'Puzzle solved correctly!',
                     nextPuzzle: {
                         id: result.newPuzzle.id,
-                        question: result.newPuzzle.question,
+                        challenge: result.newPuzzle.challenge,
                         difficulty: result.newPuzzle.difficulty,
-                        timeLimit: result.newPuzzle.timeLimit
+                        difficultyLevel: result.newPuzzle.difficultyLevel,
+                        expectedTime: result.newPuzzle.expectedTime,
+                        description: `Find two prime factors of: ${result.newPuzzle.challenge}`
                     },
                     raceFinished: false
                 });

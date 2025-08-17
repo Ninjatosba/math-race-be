@@ -27,7 +27,7 @@ export declare class RaceService {
     /**
      * Solve current puzzle
      */
-    solvePuzzle(raceId: string, userAddress: string, answer: number): {
+    solvePuzzle(raceId: string, userAddress: string, factors: [number, number]): {
         success: boolean;
         error?: string;
         newPuzzle?: Puzzle;

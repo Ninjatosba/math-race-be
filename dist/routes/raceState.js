@@ -64,9 +64,11 @@ router.get('/raceState/:raceId', authMiddleware_1.optionalAuth, (req, res) => {
         if (isParticipant && race.status === 'started' && race.currentPuzzle) {
             currentPuzzleInfo = {
                 id: race.currentPuzzle.id,
-                question: race.currentPuzzle.question,
+                challenge: race.currentPuzzle.challenge,
                 difficulty: race.currentPuzzle.difficulty,
-                timeLimit: race.currentPuzzle.timeLimit
+                difficultyLevel: race.currentPuzzle.difficultyLevel,
+                expectedTime: race.currentPuzzle.expectedTime,
+                description: `Find two prime factors of: ${race.currentPuzzle.challenge}`
             };
         }
         // Race progress calculation

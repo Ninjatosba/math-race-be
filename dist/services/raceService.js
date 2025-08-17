@@ -108,14 +108,14 @@ class RaceService {
         logger_1.default.info('Race started', {
             raceId,
             participantCount: race.participants.length,
-            firstPuzzle: race.currentPuzzle?.question
+            firstPuzzle: race.currentPuzzle?.challenge
         });
         return { success: true, puzzle: race.currentPuzzle };
     }
     /**
      * Solve current puzzle
      */
-    solvePuzzle(raceId, userAddress, answer) {
+    solvePuzzle(raceId, userAddress, factors) {
         const race = this.races.get(raceId);
         if (!race) {
             return { success: false, error: 'Race not found' };
@@ -130,10 +130,10 @@ class RaceService {
         if (!participant) {
             return { success: false, error: 'User not in this race' };
         }
-        // Validate solution
-        const isCorrect = puzzleService_1.puzzleService.validateSolution(race.currentPuzzle, answer);
+        // Validate prime factorization solution
+        const isCorrect = puzzleService_1.puzzleService.validateSolution(race.currentPuzzle, factors);
         if (!isCorrect) {
-            return { success: false, error: 'Incorrect answer' };
+            return { success: false, error: 'Incorrect factorization. Both numbers must be prime and multiply to the challenge number.' };
         }
         // Update participant progress
         const speedBoost = puzzleService_1.puzzleService.calculateSpeedBoost(race.currentPuzzle, 10); // Assume 10 seconds for now
@@ -154,7 +154,7 @@ class RaceService {
             userAddress: userAddress.toLowerCase(),
             newSpeed: participant.speed,
             position: participant.position,
-            newPuzzle: race.currentPuzzle.question
+            newPuzzle: race.currentPuzzle.challenge
         });
         return {
             success: true,
