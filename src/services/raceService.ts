@@ -236,6 +236,55 @@ export class RaceService {
     }
 
     /**
+     * Get all races with pagination support
+     */
+    getAllRaces(page: number = 1, limit: number = 50, userAddress?: string): {
+        races: Race[];
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+        hasNext: boolean;
+        hasPrev: boolean;
+    } {
+        let allRaces = Array.from(this.races.values());
+
+        // Filter by user if specified
+        if (userAddress) {
+            allRaces = allRaces.filter(race =>
+                race.creatorAddress === userAddress.toLowerCase() ||
+                race.participants.some(p => p.address === userAddress.toLowerCase())
+            );
+        }
+
+        // Sort by creation time (newest first) - using race ID as proxy since we don't store creation time
+        allRaces.sort((a, b) => b.id.localeCompare(a.id));
+
+        const total = allRaces.length;
+        const totalPages = Math.ceil(total / limit);
+        const offset = (page - 1) * limit;
+        const paginatedRaces = allRaces.slice(offset, offset + limit);
+
+        logger.info('Retrieved races with pagination', {
+            total,
+            page,
+            limit,
+            returned: paginatedRaces.length,
+            userFilter: userAddress || 'none'
+        });
+
+        return {
+            races: paginatedRaces,
+            total,
+            page,
+            limit,
+            totalPages,
+            hasNext: page < totalPages,
+            hasPrev: page > 1
+        };
+    }
+
+    /**
      * Update race positions based on time elapsed and speeds
      */
     private updateRacePositions(race: Race): void {

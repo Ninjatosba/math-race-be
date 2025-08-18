@@ -203,21 +203,80 @@ router.post('/startRace', (req: AuthenticatedRequest, res: Response): void => {
 
 /**
  * GET /races
- * Get all races (for debugging/admin purposes)
+ * Get all races with pagination support
+ * Query parameters:
+ * - page: page number (default: 1)
+ * - limit: items per page (default: 50, max: 100)
+ * - user: filter by user address (optional)
  */
 router.get('/races', (req: AuthenticatedRequest, res: Response): void => {
     try {
-        // This is a simple implementation - in production you might want pagination
-        // and filtering by user's races only
+        logger.info('GET /races');
+        logger.info('Getting races list');
+
+        // Parse query parameters
+        const page = Math.max(1, parseInt(req.query.page as string) || 1);
+        const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50));
+        const userAddress = req.query.user as string;
+
+        // Validate user address format if provided
+        if (userAddress && !/^0x[a-fA-F0-9]{40}$/.test(userAddress)) {
+            res.status(400).json({
+                success: false,
+                error: 'Invalid user address format'
+            });
+            return;
+        }
+
+        // Get races with pagination
+        const result = raceService.getAllRaces(page, limit, userAddress);
+
+        logger.info('Races retrieved successfully', {
+            total: result.total,
+            page: result.page,
+            limit: result.limit,
+            returned: result.races.length,
+            userFilter: userAddress || 'none'
+        });
+
         res.status(200).json({
             success: true,
-            message: 'Use specific race endpoints to interact with races',
-            availableEndpoints: [
-                'POST /createRace - Create new race',
-                'POST /joinRace - Join existing race',
-                'POST /startRace - Start race (creator only)',
-                'GET /raceState/:raceId - Get race status'
-            ]
+            data: {
+                races: result.races.map(race => ({
+                    id: race.id,
+                    creatorAddress: race.creatorAddress,
+                    status: race.status,
+                    participantCount: race.participants.length,
+                    isGhostRace: race.isGhostRace,
+                    startTime: race.startTime,
+                    endTime: race.endTime,
+                    winner: race.winner,
+                    raceLength: race.raceLength,
+                    // Include current puzzle info if race is started
+                    ...(race.status === 'started' && race.currentPuzzle ? {
+                        currentPuzzle: {
+                            id: race.currentPuzzle.id,
+                            difficulty: race.currentPuzzle.difficulty,
+                            difficultyLevel: race.currentPuzzle.difficultyLevel
+                        }
+                    } : {}),
+                    // Include participants summary
+                    participants: race.participants.map(p => ({
+                        address: p.address,
+                        position: p.position,
+                        puzzlesSolved: p.puzzlesSolved,
+                        speed: p.speed
+                    }))
+                })),
+                pagination: {
+                    page: result.page,
+                    limit: result.limit,
+                    total: result.total,
+                    totalPages: result.totalPages,
+                    hasNext: result.hasNext,
+                    hasPrev: result.hasPrev
+                }
+            }
         });
     } catch (error) {
         logger.error('Get races error', { error });
