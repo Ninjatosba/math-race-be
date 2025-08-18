@@ -104,13 +104,13 @@ export class PuzzleService {
      * Rewards faster solving of harder factorization puzzles
      */
     calculateSpeedBoost(puzzle: Puzzle, solveTimeSeconds: number): number {
-        const baseBoost = 10; // Increased base boost for computational work
+        const baseBoost = 2; // Reduced base boost for longer races
 
-        // Difficulty multiplier based on puzzle level
+        // Difficulty multiplier based on puzzle level (reduced for longer races)
         const difficultyMultipliers = {
-            easy: 1.0,    // 8-10 digit numbers
-            medium: 2.5,  // 12-13 digit numbers  
-            hard: 5.0     // 14-16 digit numbers
+            easy: 0.5,    // 8-10 digit numbers
+            medium: 1.0,  // 12-13 digit numbers  
+            hard: 1.5     // 14-16 digit numbers
         };
 
         const difficultyBoost = puzzle.difficulty * difficultyMultipliers[puzzle.difficultyLevel];

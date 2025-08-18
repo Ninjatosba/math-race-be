@@ -19,9 +19,9 @@ class WSService {
         this.io.on('connection', (socket) => {
             logger.debug('Client connected', { socketId: socket.id });
 
-            socket.on('join-race', (data: { raceId: string }) => {
-                socket.join(`race-${data.raceId}`);
-                logger.debug('Client joined race room', { socketId: socket.id, raceId: data.raceId });
+            socket.on('join-race', (raceId: string) => {
+                socket.join(raceId);
+                logger.info('Client joined race room', { socketId: socket.id, raceId });
             });
 
             socket.on('leave-race', (data: { raceId: string }) => {
@@ -54,7 +54,15 @@ class WSService {
             timestamp: Date.now()
         });
 
-        logger.debug('Broadcasted race positions', { raceId, participantCount: positions.length });
+        logger.info('WebSocket: Broadcasted race positions', {
+            raceId: raceId.substring(0, 8),
+            positionsCount: positions.length,
+            positions: positions.map(p => ({
+                addr: p.address.substring(0, 8) + '...',
+                pos: p.position.toFixed(2),
+                speed: p.speed
+            }))
+        });
     }
 
     /**

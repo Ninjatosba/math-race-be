@@ -107,6 +107,7 @@ export class RaceService {
         }
 
         if (race.status !== 'waiting') {
+            logger.warn('Attempt to start race that is not waiting', { raceId, currentStatus: race.status });
             return { success: false, error: 'Race already started or finished' };
         }
 
@@ -185,20 +186,17 @@ export class RaceService {
 
         // Update participant progress
         const speedBoost = puzzleService.calculateSpeedBoost(race.currentPuzzle, 10); // Assume 10 seconds for now
+        const currentTime = Date.now();
+        
+        // Set up speed boost with decay
+        participant.baseSpeed = participant.baseSpeed || 1; // Ensure base speed is set
         participant.speed += speedBoost;
+        participant.maxBoostSpeed = participant.speed;
+        participant.boostEndTime = currentTime + (3 * 1000); // 3 seconds boost duration
         participant.puzzlesSolved++;
 
         // Speed boost is already applied above by updating participant.speed
-        // The movement job will use the updated speed automatically
-
-        // Update position based on new speed
-        this.updateRacePositions(race);
-
-        // Check if race finished
-        const finishedParticipant = race.participants.find(p => p.position >= race.raceLength);
-        if (finishedParticipant) {
-            return this.finishRace(race, finishedParticipant.address);
-        }
+        // The movement job will handle position updates and race finishing
 
         // Generate new puzzle
         const newDifficulty = Math.min(participant.puzzlesSolved + 1, 10);

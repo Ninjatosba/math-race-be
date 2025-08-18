@@ -11,13 +11,14 @@ class MovementJob {
     private intervals = new Map<string, NodeJS.Timeout>();
     private readonly UPDATE_INTERVAL = 500; // 500ms
     private readonly BASE_SPEED = 1; // units per second
-    private readonly RACE_LENGTH = 100; // Race finish line
+    private readonly RACE_LENGTH = 500; // Race finish line (increased for longer races)
 
     /**
      * Start movement for a race
      */
     startRace(raceId: string): void {
         if (this.activeRaces.has(raceId)) {
+            logger.warn('Movement job already running for race', { raceId });
             return; // Already running
         }
 
@@ -30,12 +31,6 @@ class MovementJob {
         this.intervals.set(raceId, intervalId);
 
         logger.info('Movement job started for race', { raceId, updateInterval: this.UPDATE_INTERVAL });
-
-        // Immediate first update to test
-        setTimeout(() => {
-            logger.info('Running first movement update for race', { raceId });
-            this.updateRacePositions(raceId);
-        }, 1000);
     }
 
     /**
@@ -63,10 +58,14 @@ class MovementJob {
         }
 
         const timeElapsed = this.UPDATE_INTERVAL / 1000; // Convert to seconds
+        const currentTime = Date.now();
         let winner: string | null = null;
 
         for (const participant of race.participants) {
-            // Simple movement: position += speed * time
+            // Apply speed decay if boost is active
+            this.applySpeedDecay(participant, currentTime);
+
+            // Movement: position += speed * time
             participant.position += participant.speed * timeElapsed;
 
             // Check if participant finished
@@ -84,6 +83,7 @@ class MovementJob {
         }));
 
         // Broadcast positions via WebSocket
+        logger.info('Broadcasting race positions', { raceId, participantCount: positions.length });
         wsService.broadcastRacePositions(raceId, positions);
 
         // If someone won, finish the race
@@ -117,6 +117,47 @@ class MovementJob {
 
             // Broadcast race finished event
             wsService.broadcastRaceFinished(raceId, winner, finalPositions);
+        }
+    }
+
+    /**
+     * Apply speed decay to participant if boost is active
+     * Speed decays linearly over 3 seconds back to base speed
+     */
+    private applySpeedDecay(participant: any, currentTime: number): void {
+        if (participant.boostEndTime && currentTime < participant.boostEndTime) {
+            // Calculate how much time is left in the boost
+            const timeRemaining = (participant.boostEndTime - currentTime) / 1000; // seconds
+            const totalBoostDuration = 3; // 3 seconds total boost duration
+            
+            // Calculate current speed based on linear decay
+            const baseSpeed = participant.baseSpeed || this.BASE_SPEED;
+            const maxBoostSpeed = participant.maxBoostSpeed || participant.speed;
+            
+            // Linear interpolation: speed decreases from maxBoostSpeed to baseSpeed over 3 seconds
+            const decayProgress = Math.max(0, Math.min(1, timeRemaining / totalBoostDuration));
+            const newSpeed = baseSpeed + (maxBoostSpeed - baseSpeed) * decayProgress;
+            
+            participant.speed = Math.max(baseSpeed, newSpeed);
+            
+            logger.debug('Applied speed decay', {
+                address: participant.address.substring(0, 8) + '...',
+                timeRemaining: timeRemaining.toFixed(2),
+                decayProgress: decayProgress.toFixed(2),
+                currentSpeed: participant.speed.toFixed(2),
+                baseSpeed,
+                maxBoostSpeed
+            });
+        } else if (participant.boostEndTime && currentTime >= participant.boostEndTime) {
+            // Boost expired, reset to base speed
+            participant.speed = participant.baseSpeed || this.BASE_SPEED;
+            participant.boostEndTime = undefined;
+            participant.maxBoostSpeed = undefined;
+            
+            logger.info('Speed boost expired, returned to base speed', {
+                address: participant.address.substring(0, 8) + '...',
+                newSpeed: participant.speed
+            });
         }
     }
 

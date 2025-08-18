@@ -24,6 +24,7 @@ export interface Car {
     puzzlesSolved: number;
     // New properties for movement engine
     boostEndTime?: number; // Timestamp when current boost expires
+    maxBoostSpeed?: number; // Maximum speed reached during current boost (for decay calculation)
     finishTime?: Date; // Exact time when participant finished race
 }
 
