@@ -42,6 +42,7 @@ router.get('/', (req: Request, res: Response) => {
                 'GET /raceState/leaderboard/:raceId': 'Get race leaderboard',
                 'GET /raceState/raceStats/:raceId': 'Get detailed race statistics'
             },
+
             legacy: {
                 'GET /ping': 'Simple ping-pong endpoint'
             }

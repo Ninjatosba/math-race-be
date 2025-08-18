@@ -3,9 +3,11 @@ import { Race, Car, Puzzle, RaceState } from '../types';
 import { puzzleService } from './puzzleService';
 import { authService } from './authService';
 import logger from '../config/logger';
+import { movementJob } from './movementJob';
 
 export class RaceService {
     private races = new Map<string, Race>();
+    private raceTimeouts = new Map<string, NodeJS.Timeout>(); // Track timeouts for cleanup
     private readonly RACE_LENGTH = 100;
     private readonly BASE_SPEED = 1; // units per second
     private readonly RACE_TIMEOUT = 300; // 5 minutes max race time
@@ -116,16 +118,31 @@ export class RaceService {
         race.startTime = new Date();
         race.currentPuzzle = puzzleService.generatePuzzle(1);
 
-        // Start race timeout
-        setTimeout(() => {
-            this.finishRaceByTimeout(raceId);
+        // Start race timeout with proper error handling and cleanup tracking
+        const timeoutId = setTimeout(() => {
+            try {
+                this.finishRaceByTimeout(raceId);
+            } catch (error) {
+                logger.error('Race timeout handler failed', { raceId, error });
+            } finally {
+                // Clean up timeout reference
+                this.raceTimeouts.delete(raceId);
+            }
         }, this.RACE_TIMEOUT * 1000);
+
+        // Track timeout for cleanup
+        this.raceTimeouts.set(raceId, timeoutId);
 
         logger.info('Race started', {
             raceId,
             participantCount: race.participants.length,
             firstPuzzle: race.currentPuzzle?.challenge
         });
+
+        // Start movement job
+        logger.info('Starting movement job for race', { raceId });
+        movementJob.startRace(raceId);
+        logger.info('Movement job started for race', { raceId });
 
         return { success: true, puzzle: race.currentPuzzle };
     }
@@ -170,6 +187,9 @@ export class RaceService {
         const speedBoost = puzzleService.calculateSpeedBoost(race.currentPuzzle, 10); // Assume 10 seconds for now
         participant.speed += speedBoost;
         participant.puzzlesSolved++;
+
+        // Speed boost is already applied above by updating participant.speed
+        // The movement job will use the updated speed automatically
 
         // Update position based on new speed
         this.updateRacePositions(race);
@@ -314,6 +334,13 @@ export class RaceService {
         race.endTime = new Date();
         race.winner = winnerAddress;
 
+        // Clear the race timeout since race finished early
+        const timeoutId = this.raceTimeouts.get(race.id);
+        if (timeoutId) {
+            clearTimeout(timeoutId);
+            this.raceTimeouts.delete(race.id);
+        }
+
         // For ghost races, store the completion time
         if (race.isGhostRace && race.startTime) {
             race.ghostTime = (race.endTime.getTime() - race.startTime.getTime()) / 1000;
@@ -382,6 +409,13 @@ export class RaceService {
 
         for (const [raceId, race] of this.races.entries()) {
             if (race.status === 'finished' && race.endTime && race.endTime < cutoffTime) {
+                // Clear any remaining timeout
+                const timeoutId = this.raceTimeouts.get(raceId);
+                if (timeoutId) {
+                    clearTimeout(timeoutId);
+                    this.raceTimeouts.delete(raceId);
+                }
+
                 this.races.delete(raceId);
                 logger.info('Cleaned up old race', { raceId });
             }

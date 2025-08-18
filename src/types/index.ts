@@ -22,7 +22,13 @@ export interface Car {
     speed: number;
     baseSpeed: number;
     puzzlesSolved: number;
+    // New properties for movement engine
+    boostEndTime?: number; // Timestamp when current boost expires
+    finishTime?: Date; // Exact time when participant finished race
 }
+
+// Alias for backward compatibility and clearer naming in movement service
+export type Participant = Car;
 
 export interface Race {
     id: string;
@@ -66,6 +72,16 @@ export interface RaceState {
     timeRemaining: number | null;
     isFinished: boolean;
     positions: { [address: string]: number };
+    // Extended properties for real-time movement
+    participants?: Array<{
+        address: string;
+        position: number;
+        speed: number;
+        puzzlesSolved: number;
+        isFinished: boolean;
+    }>;
+    isLive?: boolean;
+    lastUpdate?: string;
 }
 
 export interface AuthenticatedRequest extends Request {
